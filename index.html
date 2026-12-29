@@ -1,0 +1,461 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Weather Dashboard</title>
+  <style>
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: linear-gradient(135deg, #0f0c29, #1a1a2e, #16213e);
+      color: #f7f7ff;
+      font: 16px "Segoe UI", system-ui, sans-serif;
+      color-scheme: dark;
+    }
+    .dashboard { width: min(1060px, 92%); margin: auto; padding: clamp(24px, 5vh, 60px) 0 24px; }
+    header, h1, h2, form, .units, .metric, .location { display: flex; align-items: center; gap: 12px; }
+    header { justify-content: space-between; }
+    h1 {
+      margin: 0;
+      font-size: clamp(20px, 4vw, 34px);
+      letter-spacing: -.04em;
+      background: linear-gradient(100deg, #bc98ff, #709fff);
+      background-clip: text;
+      color: transparent;
+    }
+    svg { flex: none; }
+    .units, input, article, .current {
+      background: #1c2140;
+      border: 1px solid #ffffff1c;
+      border-radius: 12px;
+      box-shadow: 0 8px 24px #06081e24;
+    }
+    .units { padding: 4px; gap: 3px; }
+    button, input { font: inherit; color: inherit; }
+    button {
+      cursor: pointer;
+      padding: 9px 18px;
+      border: 0;
+      border-radius: 8px;
+      font-weight: 600;
+      background: transparent;
+      color: #c3c7e3;
+    }
+    button[aria-pressed="true"], form button {
+      background: linear-gradient(115deg, #9055eb, #6053de);
+      color: white;
+      box-shadow: 0 3px 12px #633cd445;
+    }
+    button:hover { filter: brightness(1.2); background-color: #343659; }
+    :focus-visible { outline: 3px solid #a78bfa; outline-offset: 2px; }
+    form { margin: 28px 0 24px; position: relative; }
+    form svg { position: absolute; left: 18px; color: #aaaeca; pointer-events: none; }
+    input { min-width: 0; flex: 1; padding: 0 16px 0 50px; height: 52px; }
+    input::placeholder { color: #abb0cc; }
+    input:hover { border-color: #8984bd; }
+    form button { height: 52px; padding-inline: 34px; }
+    .overview, .details, .forecast { display: grid; gap: 16px; }
+    .overview { grid-template-columns: 1.16fr 1fr; }
+    .current {
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+      padding: 30px;
+      background: radial-gradient(circle at 78% 40%, #7168bd70, transparent 36%), linear-gradient(125deg, #322960, #263f77);
+    }
+    .landscape { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
+    .location { font-size: 24px; margin: 0; gap: 8px; overflow-wrap: anywhere; }
+    .location svg, h2 svg { color: #b89aff; }
+    .temperature { font-size: clamp(60px, 7vw, 84px); font-weight: 700; letter-spacing: -.055em; margin-top: 16px; }
+    .condition { color: #ceb4ff; font-size: 20px; font-weight: 600; }
+    .symbol { position: absolute; right: 8%; bottom: 22%; font-size: clamp(66px, 8vw, 104px); filter: drop-shadow(0 8px 12px #10102f55); }
+    .details { grid-template-columns: repeat(2, 1fr); }
+    article { background: linear-gradient(125deg, #222643, #192543); }
+    .metric { padding: 23px 18px; }
+    .metric span { background: #a78bfa19; padding: 9px; font-size: 24px; border-radius: 12px; }
+    small, time, .forecast p, footer { color: #b2bad6; font-size: 14px; }
+    strong { display: block; font-size: 24px; margin-top: 4px; white-space: nowrap; }
+    h2 { font-size: 23px; margin: 32px 0 18px; }
+    .forecast { grid-template-columns: repeat(5, 1fr); }
+    .forecast article { text-align: center; padding: 20px 6px; }
+    h3 { margin: 0 0 3px; font-size: 18px; }
+    .forecast span { display: block; font-size: 44px; margin: 12px 0; }
+    .forecast strong { font-size: 20px; }
+    .forecast small { margin-left: 10px; font-size: 17px; font-weight: 500; }
+    .forecast p { margin: 7px 0 0; }
+    footer, #loading, #error { text-align: center; padding-top: 32px; }
+    a { color: #b89aff; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    #error { color: #ffc2ce; padding: 10px; }
+    #loading::before {
+      content: "";
+      display: inline-block;
+      width: 20px;
+      height: 20px;
+      margin-right: 10px;
+      vertical-align: middle;
+      border: 3px solid #ffffff30;
+      border-top-color: #a78bfa;
+      border-radius: 50%;
+      animation: spin .8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @media (max-width: 920px) {
+      .overview { grid-template-columns: 1fr; }
+      .details { grid-template-columns: repeat(4, 1fr); }
+      .metric { flex-direction: column; text-align: center; padding: 14px 4px; }
+      .forecast, .details { gap: 10px; }
+    }
+    @media (max-width: 700px) {
+      .details, .forecast { grid-template-columns: repeat(2, 1fr); }
+      h1, form { gap: 6px; }
+      h1 svg { width: 30px; }
+      button { padding: 9px 11px; }
+      form button { padding-inline: 16px; }
+      .current { padding: 22px 16px; }
+      .location { font-size: 21px; }
+      .symbol { right: 5%; bottom: 15%; }
+      .temperature { font-size: min(13vw, 62px); }
+      .metric strong { font-size: clamp(15px, 4.4vw, 19px); }
+      .metric { flex-direction: row; text-align: left; gap: 6px; }
+      .metric span { padding: 5px; font-size: 20px; }
+      strong { font-size: 19px; }
+    }
+    .favorites { display: flex; flex-wrap: wrap; gap: 8px; margin: -10px 0 22px; }
+    .favorites:empty { display: none; }
+    .chip {
+      display: flex;
+      max-width: 100%;
+      background: #a78bfa15;
+      border: 1px solid #a78bfa55;
+      border-radius: 20px;
+      overflow: hidden;
+    }
+    .chip button { font-size: 14px; padding: 6px 10px 6px 14px; overflow-wrap: anywhere; }
+    .chip .remove { padding: 0 11px; font-size: 19px; color: #cdbbff; }
+    .chip button:focus-visible { outline-offset: -3px; }
+    #favorite { display: grid; place-items: center; padding: 7px; flex: none; }
+    #favorite svg { color: #e1d5ff; }
+    #favorite[aria-pressed="true"] { background: #ff93b91a; box-shadow: none; }
+    #favorite[aria-pressed="true"] svg { color: #ff97bd; fill: currentColor; }
+    #favorite:hover, .chip button:hover { background: #a78bfa38; }
+    #storage-message { color: #ffc2ce; }
+  </style>
+</head>
+<body>
+  <div class="dashboard">
+    <header>
+      <h1>
+        <svg width="44" height="44" viewBox="0 0 44 44" fill="none" stroke-width="3" stroke-linecap="round" aria-hidden="true">
+          <g stroke="#b491ff"><circle cx="17" cy="17" r="8"/><path d="M17 2v3M2 17h3M6 6l2 2M28 6l-2 2M6 28l2-2"/></g>
+          <path stroke="#81aaff" fill="#19183a" d="M16 38a7 7 0 0 1 0-14 10 10 0 0 1 20 2 6 6 0 0 1 0 12Z"/>
+        </svg>
+        Weather Dashboard
+      </h1>
+      <div class="units" role="group" aria-label="Temperature unit">
+        <button data-unit="celsius" aria-pressed="true">°C</button>
+        <button data-unit="fahrenheit" aria-pressed="false">°F</button>
+      </div>
+    </header>
+    <main>
+      <form role="search">
+        <svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+        <input type="search" aria-label="City name" placeholder="Search for a city..." required>
+        <button>Search</button>
+      </form>
+      <div class="favorites" role="group" aria-label="Favorite cities"></div>
+      <p id="storage-message" role="alert" hidden></p>
+      <div id="loading" role="status" hidden>Loading weather…</div>
+      <div id="error" role="alert" hidden></div>
+      <div id="results" hidden aria-live="polite">
+        <section class="overview" aria-label="Current weather">
+          <div class="current">
+            <svg class="landscape" viewBox="0 0 540 260" preserveAspectRatio="none" aria-hidden="true">
+              <path fill="#ada1ff" opacity=".2" d="M0 245L135 208 188 217 287 166 327 182 405 138 457 164 540 110V260H0Z"/>
+              <path fill="#393976" d="M0 247L110 219 213 239 316 196 368 201 454 165 489 182 540 153V260H0Z"/>
+              <path fill="#232958" d="M0 254L159 238 242 249 355 213 409 222 540 178V260H0Z"/>
+              <path fill="#191e47" d="M210 260L378 237 443 244 540 213V260Z"/>
+            </svg>
+            <h2 class="location">
+              <svg width="22" height="24" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" aria-hidden="true"><path d="M12 22S4 14 4 10a8 8 0 1 1 16 0c0 4-8 12-8 12Z"/><circle cx="12" cy="10" r="3"/></svg>
+              <span id="city"></span>
+              <button id="favorite" aria-label="Favorite city" aria-pressed="false">
+                <svg width="23" height="23" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+                  <path d="M12 21 3.5 12.5C-2 6 6 0 12 6c6-6 14 0 8.5 6.5Z"/>
+                </svg>
+              </button>
+            </h2>
+            <div class="temperature"></div>
+            <div class="condition"></div>
+            <div class="symbol" aria-hidden="true"></div>
+          </div>
+          <div class="details">
+            <article class="metric"><span aria-hidden="true">💧</span><div><small>Humidity</small><strong id="humidity"></strong></div></article>
+            <article class="metric"><span aria-hidden="true">💨</span><div><small>Wind Speed</small><strong id="wind"></strong></div></article>
+            <article class="metric"><span aria-hidden="true">👁️</span><div><small>Visibility</small><strong id="visibility"></strong></div></article>
+            <article class="metric"><span aria-hidden="true">🌡️</span><div><small>Feels Like</small><strong id="feels"></strong></div></article>
+          </div>
+        </section>
+        <section>
+          <h2>
+            <svg width="23" height="23" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 2v6M17 2v6M3 11h18"/></svg>
+            5-Day Forecast
+          </h2>
+          <div class="forecast"></div>
+        </section>
+      </div>
+    </main>
+    <footer>Weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a></footer>
+  </div>
+  <script>
+    /** Select a dashboard element. */
+    const select = selector => document.querySelector(selector);
+    const buttons = document.querySelectorAll('[data-unit]');
+    let unit = 'celsius';
+    let city = 'London';
+    let request;
+    let currentPlace;
+    const storageKey = 'weatherDashboard.favorites';
+    const heart = select('#favorite');
+    const chips = select('.favorites');
+    const storageMessage = select('#storage-message');
+
+    /** Check saved records before using them in forecast requests. */
+    function isPlace(place) {
+      return typeof place?.name === 'string' && Number.isFinite(place.latitude)
+        && Number.isFinite(place.longitude);
+    }
+
+    /** Restore cities when browser storage is available. */
+    function readFavorites() {
+      try {
+        return JSON.parse(localStorage.getItem(storageKey) || '[]').filter(isPlace);
+      } catch {
+        storageMessage.textContent = 'Could not load saved favorites in this browser.';
+        storageMessage.hidden = false;
+        return [];
+      }
+    }
+
+    const favorites = readFavorites();
+
+    /** Match coordinates so cities with the same name remain distinct. */
+    function favoriteIndex(place) {
+      /** Compare one saved location. */
+      function matches(saved) {
+        return saved.latitude === place.latitude && saved.longitude === place.longitude;
+      }
+      return favorites.findIndex(matches);
+    }
+
+    /** Reflect the displayed city's saved state. */
+    function updateHeart() {
+      if (!currentPlace) return;
+      const saved = favoriteIndex(currentPlace) !== -1;
+      heart.setAttribute('aria-pressed', saved);
+      heart.title = saved ? 'Remove from favorites' : 'Add to favorites';
+    }
+
+    /** Save or remove a city and refresh both favorite controls. */
+    function toggleFavorite(place) {
+      const index = favoriteIndex(place);
+      if (index === -1) favorites.push(place);
+      else favorites.splice(index, 1);
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(favorites));
+        storageMessage.hidden = true;
+      } catch {
+        storageMessage.textContent = 'Favorites changed for this session only. Browser storage is unavailable.';
+        storageMessage.hidden = false;
+      }
+      renderFavorites();
+      updateHeart();
+    }
+
+    /** Toggle the displayed city. */
+    function toggleCurrent() {
+      toggleFavorite(currentPlace);
+    }
+
+    /** Build separate buttons for opening and removing each saved city. */
+    function renderFavorites() {
+      chips.replaceChildren();
+      for (const [index, place] of favorites.entries()) {
+        const chip = document.createElement('div');
+        chip.className = 'chip';
+        const open = document.createElement('button');
+        open.textContent = [place.name, place.country_code].filter(Boolean).join(', ');
+        const remove = document.createElement('button');
+        remove.className = 'remove';
+        remove.textContent = '×';
+        remove.setAttribute('aria-label', 'Remove ' + open.textContent + ' from favorites');
+
+        /** Request fresh weather at the stored coordinates. */
+        function openCity() {
+          city = place.name;
+          select('input').value = city;
+          currentPlace = place;
+          loadWeather(place);
+        }
+
+        /** Move focus to a nearby chip or the search field after removal. */
+        function removeCity() {
+          toggleFavorite(place);
+          const next = chips.children[Math.min(index, favorites.length - 1)];
+          (next?.firstElementChild || select('input')).focus();
+        }
+
+        open.addEventListener('click', openCity);
+        remove.addEventListener('click', removeCity);
+        chip.append(open, remove);
+        chips.append(chip);
+      }
+    }
+
+    renderFavorites();
+    heart.addEventListener('click', toggleCurrent);
+
+    /** Return the emoji and description for a WMO weather code. */
+    function weather(code) {
+      switch (code) {
+        case 0: return ['☀️', 'Clear sky'];
+        case 1: return ['🌤️', 'Mainly clear'];
+        case 2: return ['⛅', 'Partly cloudy'];
+        case 3: return ['☁️', 'Overcast'];
+        case 45: case 48: return ['🌫️', 'Fog'];
+        case 51: case 53: case 55: return ['🌦️', 'Drizzle'];
+        case 56: case 57: return ['🌧️', 'Freezing drizzle'];
+        case 61: return ['🌧️', 'Light rain'];
+        case 63: return ['🌧️', 'Moderate rain'];
+        case 65: return ['🌧️', 'Heavy rain'];
+        case 66: case 67: return ['🌧️', 'Freezing rain'];
+        case 71: case 73: case 75: case 77: return ['❄️', 'Snow'];
+        case 80: case 81: case 82: return ['🌦️', 'Rain showers'];
+        case 85: case 86: return ['🌨️', 'Snow showers'];
+        case 95: return ['⛈️', 'Thunderstorm'];
+        case 96: case 99: return ['⛈️', 'Storm with hail'];
+        default: return ['🌡️', 'Unknown'];
+      }
+    }
+
+    /** Format a reading while preserving missing values. */
+    function reading(value, suffix, divisor = 1) {
+      return Number.isFinite(value) ? Math.round(value / divisor * 10) / 10 + suffix : '—';
+    }
+
+    /** Render local calendar dates starting tomorrow. */
+    function render(place, { current, daily }) {
+      const { name, country_code: countryCode, latitude, longitude } = place;
+      currentPlace = { name, country_code: countryCode, latitude, longitude };
+      updateHeart();
+      const celsius = unit === 'celsius';
+      const suffix = celsius ? '°C' : '°F';
+      const [icon, description] = weather(current.weather_code);
+      select('#city').textContent = [place.name, place.country_code].filter(Boolean).join(', ');
+      select('.temperature').textContent = reading(Number.isFinite(current.temperature_2m) ? Math.round(current.temperature_2m) : null, suffix);
+      select('.symbol').textContent = icon;
+      select('.condition').textContent = description;
+      select('#humidity').textContent = reading(current.relative_humidity_2m, '%');
+      select('#wind').textContent = reading(current.wind_speed_10m, celsius ? ' km/h' : ' mph');
+      select('#visibility').textContent = reading(current.visibility, ' km', 1000);
+      select('#feels').textContent = reading(current.apparent_temperature, suffix);
+      const forecast = select('.forecast');
+      forecast.replaceChildren();
+      for (let i = 1; i <= 5; i++) {
+        const date = new Date(daily.time[i] + 'T12:00:00');
+        const [symbol, label] = weather(daily.weather_code[i]);
+        const card = document.createElement('article');
+        card.innerHTML = '<h3></h3><time></time><span aria-hidden="true"></span><strong></strong><p></p>';
+        const [day, time, emoji, temperatures, summary] = card.children;
+        day.textContent = date.toLocaleDateString('en-US', { weekday: 'short' });
+        time.dateTime = daily.time[i];
+        time.textContent = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        emoji.textContent = symbol;
+        temperatures.textContent = reading(daily.temperature_2m_max[i], '°');
+        const low = document.createElement('small');
+        low.textContent = reading(daily.temperature_2m_min[i], '°');
+        temperatures.append(low);
+        summary.textContent = label;
+        forecast.append(card);
+      }
+    }
+
+    /** Fetch JSON and reject unsuccessful HTTP responses. */
+    async function getData(url, signal) {
+      const response = await fetch(url, { signal });
+      if (!response.ok) throw new Error('Request failed');
+      return response.json();
+    }
+
+    /** Resolve the city and load weather, cancelling any earlier search. */
+    async function loadWeather(savedPlace) {
+      request?.abort();
+      request = new AbortController();
+      const { signal } = request;
+      const error = select('#error');
+      error.hidden = true;
+      select('#results').hidden = true;
+      select('#loading').hidden = false;
+      try {
+        let place = savedPlace;
+        if (!place) {
+          const places = await getData('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(city) + '&count=1', signal);
+          place = places.results?.[0];
+        }
+        if (signal.aborted) return;
+        if (!place) {
+          error.textContent = 'City not found. Please check the spelling and try again.';
+          error.hidden = false;
+          return;
+        }
+        const params = new URLSearchParams({
+          latitude: place.latitude,
+          longitude: place.longitude,
+          current: 'temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,visibility',
+          daily: 'weather_code,temperature_2m_max,temperature_2m_min',
+          timezone: 'auto',
+          forecast_days: 6,
+          temperature_unit: unit,
+          wind_speed_unit: unit === 'celsius' ? 'kmh' : 'mph'
+        });
+        const data = await getData('https://api.open-meteo.com/v1/forecast?' + params, signal);
+        if (signal.aborted) return;
+        render(place, data);
+        select('#results').hidden = false;
+      } catch {
+        if (signal.aborted) return;
+        error.textContent = 'Unable to load weather right now. Please try again.';
+        error.hidden = false;
+      } finally {
+        if (!signal.aborted) select('#loading').hidden = true;
+      }
+    }
+
+    /** Search on button click or Enter. */
+    function search(event) {
+      event.preventDefault();
+      city = select('input').value.trim();
+      currentPlace = null;
+      loadWeather(currentPlace);
+    }
+
+    /** Update the selected unit and request matching readings. */
+    function changeUnit(event) {
+      unit = event.currentTarget.dataset.unit;
+      for (const button of buttons) {
+        button.setAttribute('aria-pressed', button.dataset.unit === unit);
+      }
+      loadWeather(currentPlace);
+    }
+
+    select('form').addEventListener('submit', search);
+    for (const button of buttons) button.addEventListener('click', changeUnit);
+    loadWeather();
+  </script>
+</body>
+</html>
+
+
